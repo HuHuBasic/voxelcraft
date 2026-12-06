@@ -50,6 +50,52 @@ cd voxelcraft-server-linux
   通过浏览器访问 `http://<服务器IP>:8080/dashboard` 管理。
 - 数据（账号、日志、配置）保存在程序目录下的 `data/`。
 
+## 飞牛OS / NAS / Docker 部署
+
+NAS（飞牛 fnOS、群晖、威联通、TrueNAS）通常没有桌面图形环境，请使用**纯静态版**
+（`voxelcraft-server-static`，单文件零依赖，不需要装 GTK/Qt 任何库）。
+
+**方式 A：飞牛一键脚本（推荐，最简单）**
+
+飞牛OS 开启 SSH（系统设置 → 远程访问 → SSH），用终端连上去后：
+
+```bash
+cd /vol1/共享文件夹目录        # 换成你放文件的位置
+tar -xzf VoxelCraft-Server-FNOS.tar.gz
+cd voxelcraft-fnos
+sudo bash install-fnos.sh 8080
+```
+
+装完就是一个开机自启的常驻服务，浏览器打开 `http://<飞牛IP>:8080/dashboard` 管理。
+账号数据在 `/opt/voxelcraft/data`，备份/迁移拷这个目录就行。
+
+**方式 B：Docker（在飞牛「Docker」应用里）**
+
+```bash
+docker compose up -d --build   # 在解压出来的 voxelcraft-fnos 目录执行
+```
+
+或手动：
+
+```bash
+docker build -t voxelcraft/server .
+docker run -d --name voxelcraft-server --restart unless-stopped \
+  -p 8080:8080 -v ./data:/data -e TZ=Asia/Shanghai voxelcraft/server
+```
+
+**方式 C：直接跑静态二进制**
+
+```bash
+chmod +x voxelcraft-server-static
+./voxelcraft-server-static --port 8080 --datadir ./data --cli
+```
+
+ARM 版 NAS（玩客云、树莓派、部分 ARM 飞牛设备）用 `VoxelCraft-Server-ARM64.tar.gz`。
+
+> 注意：NAS 一般不能直接做公网端口映射，外网联机请在控制台「公网穿透」里开快速隧道，
+> 拿到 `wss://xxx.trycloudflare.com` 发给朋友即可，免公网 IP。
+
+
 ## 命令行参数
 
 | 参数 | 说明 |
