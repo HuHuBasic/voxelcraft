@@ -18,7 +18,7 @@ import (
 // 未知消息类型直接忽略或透传。这样无论更老、当前还是未来的客户端都能联机且不崩溃。
 const (
 	protocolVersion = 1      // 当前服务端网络协议版本
-	serverVersion   = "2.3.1" // 服务端软件版本
+	serverVersion   = "2.3.2" // 服务端软件版本
 	minClientProto  = 1      // 兼容的最低客户端协议版本
 	gameCompat      = "1.0.0+"
 	tickRate        = 50 * time.Millisecond
