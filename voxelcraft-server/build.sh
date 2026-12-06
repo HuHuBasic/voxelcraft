@@ -13,6 +13,12 @@ go mod tidy
 echo "==> 构建 Linux (amd64, CGO + GTK 托盘)"
 CGO_ENABLED=1 go build -o "dist/$APP" .
 
+echo "==> 构建 Linux 纯静态版 (amd64, 无托盘, NAS/飞牛/Docker 用)"
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags notray -ldflags="-s -w" -o dist/voxelcraft-server-static .
+
+echo "==> 构建 Linux 纯静态版 (arm64, 玩客云/树莓派等)"
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags notray -ldflags="-s -w" -o dist/voxelcraft-server-arm64 .
+
 echo "==> 构建 Windows GUI 版 (无控制台窗口 / 托盘常驻)"
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-H=windowsgui -s -w" -o dist/VoxelCraftServer.exe .
 
