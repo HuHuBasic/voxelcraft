@@ -1134,67 +1134,80 @@ const textures = {
   }),
 };
 
+// 水面共享材质（支持 UV 流动动画 + 环境反射）
+let waterMat = null;
+function getWaterMaterial() {
+  if (!waterMat) {
+    waterMat = new THREE.MeshStandardMaterial({
+      map: textures.water, transparent: true, opacity: 0.74,
+      roughness: 0.07, metalness: 0.14, envMapIntensity: 0.9,
+      side: THREE.DoubleSide
+    });
+  }
+  return waterMat;
+}
+
 // 每种方块六个面的材质（顺序: +X, -X, +Y, -Y, +Z, -Z）
 function blockMaterials(blockId) {
-  const opts = {};
+  const opts = { roughness: 0.92, metalness: 0.03, envMapIntensity: 0.75 };
   switch (blockId) {
     case BLOCK.GRASS:
       return [
-        new THREE.MeshLambertMaterial({ map: textures.grassSide, ...opts }),
-        new THREE.MeshLambertMaterial({ map: textures.grassSide, ...opts }),
-        new THREE.MeshLambertMaterial({ map: textures.grassTop, ...opts }),
-        new THREE.MeshLambertMaterial({ map: textures.dirt, ...opts }),
-        new THREE.MeshLambertMaterial({ map: textures.grassSide, ...opts }),
-        new THREE.MeshLambertMaterial({ map: textures.grassSide, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.grassSide, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.grassSide, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.grassTop, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.dirt, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.grassSide, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.grassSide, ...opts }),
       ];
     case BLOCK.WOOD:
       return [
-        new THREE.MeshLambertMaterial({ map: textures.woodSide, ...opts }),
-        new THREE.MeshLambertMaterial({ map: textures.woodSide, ...opts }),
-        new THREE.MeshLambertMaterial({ map: textures.woodTop, ...opts }),
-        new THREE.MeshLambertMaterial({ map: textures.woodTop, ...opts }),
-        new THREE.MeshLambertMaterial({ map: textures.woodSide, ...opts }),
-        new THREE.MeshLambertMaterial({ map: textures.woodSide, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.woodSide, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.woodSide, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.woodTop, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.woodTop, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.woodSide, ...opts }),
+        new THREE.MeshStandardMaterial({ map: textures.woodSide, ...opts }),
       ];
-    case BLOCK.DIRT: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.dirt, ...opts }));
-    case BLOCK.STONE: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.stone, ...opts }));
+    case BLOCK.DIRT: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.dirt, ...opts }));
+    case BLOCK.STONE: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.stone, ...opts }));
     case BLOCK.LEAVES: {
-      const m = new THREE.MeshLambertMaterial({ map: textures.leaves, transparent: true, alphaTest: 0.1, ...opts });
+      const m = new THREE.MeshStandardMaterial({ map: textures.leaves, transparent: true, alphaTest: 0.1, ...opts });
       return Array(6).fill(m);
     }
-    case BLOCK.SAND: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.sand, ...opts }));
-    case BLOCK.PLANK: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.plank, ...opts }));
-    case BLOCK.IRON_ORE: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.ironOre, ...opts }));
-    case BLOCK.IRON_BLOCK: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.ironBlock, ...opts }));
-    case BLOCK.COAL_ORE: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.coalOre, ...opts }));
-    case BLOCK.COAL_BLOCK: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.coalBlock, ...opts }));
-    case BLOCK.GOLD_ORE: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.goldOre, ...opts }));
-    case BLOCK.GOLD_BLOCK: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.goldBlock, ...opts }));
-    case BLOCK.BREWING_STAND: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.brewing, ...opts }));
+    case BLOCK.SAND: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.sand, ...opts }));
+    case BLOCK.PLANK: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.plank, ...opts }));
+    case BLOCK.IRON_ORE: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.ironOre, ...opts }));
+    case BLOCK.IRON_BLOCK: return Array(6).fill(new THREE.MeshStandardMaterial({ ...opts, map: textures.ironBlock, roughness: 0.30, metalness: 0.55, envMapIntensity: 0.7 }));
+    case BLOCK.COAL_ORE: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.coalOre, ...opts }));
+    case BLOCK.COAL_BLOCK: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.coalBlock, ...opts }));
+    case BLOCK.GOLD_ORE: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.goldOre, ...opts }));
+    case BLOCK.GOLD_BLOCK: return Array(6).fill(new THREE.MeshStandardMaterial({ ...opts, map: textures.goldBlock, roughness: 0.22, metalness: 0.60, envMapIntensity: 0.8 }));
+    case BLOCK.BREWING_STAND: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.brewing, ...opts }));
     case BLOCK.WATER: {
-      const m = new THREE.MeshLambertMaterial({ map: textures.water, transparent: true, opacity: 0.65, ...opts });
+      const m = getWaterMaterial();
       return Array(6).fill(m);
     }
     case BLOCK.GLASS: {
-      const m = new THREE.MeshLambertMaterial({ map: textures.glass, transparent: true, opacity: 0.35, ...opts });
+      const m = new THREE.MeshStandardMaterial({ ...opts, map: textures.glass, transparent: true, opacity: 0.44, roughness: 0.06, metalness: 0.30, envMapIntensity: 1.0 });
       return Array(6).fill(m);
     }
-    case BLOCK.BRICK: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.brick, ...opts }));
-    case BLOCK.SANDSTONE: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.sandstone, ...opts }));
-    case BLOCK.COBBLESTONE: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.cobblestone, ...opts }));
-    case BLOCK.SNOW: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.snow, ...opts }));
-    case BLOCK.GLOWSTONE: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.glowstone, emissive: 0x332200, emissiveIntensity: 0.6, ...opts }));
-    case BLOCK.CLAY: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.clay, ...opts }));
-    case BLOCK.GRAVEL: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.gravel, ...opts }));
-    case BLOCK.WOOL_WHITE: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.woolWhite, ...opts }));
-    case BLOCK.WOOL_RED: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.woolRed, ...opts }));
-    case BLOCK.WOOL_BLUE: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.woolBlue, ...opts }));
+    case BLOCK.BRICK: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.brick, ...opts }));
+    case BLOCK.SANDSTONE: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.sandstone, ...opts }));
+    case BLOCK.COBBLESTONE: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.cobblestone, ...opts }));
+    case BLOCK.SNOW: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.snow, ...opts }));
+    case BLOCK.GLOWSTONE: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.glowstone, emissive: 0x332200, emissiveIntensity: 0.6, ...opts }));
+    case BLOCK.CLAY: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.clay, ...opts }));
+    case BLOCK.GRAVEL: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.gravel, ...opts }));
+    case BLOCK.WOOL_WHITE: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.woolWhite, ...opts }));
+    case BLOCK.WOOL_RED: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.woolRed, ...opts }));
+    case BLOCK.WOOL_BLUE: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.woolBlue, ...opts }));
     case BLOCK.ROAD: {
-      const side = new THREE.MeshLambertMaterial({ map: textures.road });
-      const top = new THREE.MeshLambertMaterial({ map: textures.roadTop });
+      const side = new THREE.MeshStandardMaterial({ map: textures.road });
+      const top = new THREE.MeshStandardMaterial({ map: textures.roadTop });
       return [side, side, top, side, side, side];
     }
-    case BLOCK.SIDEWALK: return Array(6).fill(new THREE.MeshLambertMaterial({ map: textures.sidewalk, ...opts }));
+    case BLOCK.SIDEWALK: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.sidewalk, ...opts }));
     case BLOCK.NEON: return Array(6).fill(new THREE.MeshBasicMaterial({ map: textures.neon, ...opts }));
   }
 }
@@ -1355,20 +1368,92 @@ if (webglOK) {
   // 电影感调色（GTA 风格的高对比暖色调）
   if (THREE.ACESFilmicToneMapping !== undefined) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.06;
   }
+  // 真实感：实时软阴影
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   document.body.appendChild(renderer.domElement);
 }
 
-// 光照
-const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+// 光照（真实感：低环境光 + 强方向光 + 软阴影）
+const ambient = new THREE.AmbientLight(0xffffff, 0.26);
 scene.add(ambient);
-const sun = new THREE.DirectionalLight(0xfff4e0, 0.8);
-sun.position.set(WORLD_HALF, 40, WORLD_HALF * 0.5);
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.25);
+sun.position.set(60, 90, 40);
+sun.castShadow = true;
+const IS_MOBILE_GPU = /Android|iPhone|iPad|Mobile|arm/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4;
+sun.shadow.mapSize.set(IS_MOBILE_GPU ? 1024 : 2048, IS_MOBILE_GPU ? 1024 : 2048);
+sun.shadow.camera.left = -64; sun.shadow.camera.right = 64;
+sun.shadow.camera.top = 64;  sun.shadow.camera.bottom = -64;
+sun.shadow.camera.near = 1;  sun.shadow.camera.far = 420;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.03;
 scene.add(sun);
 scene.add(sun.target);
-const hemi = new THREE.HemisphereLight(0x87CEEB, 0x3a5a2a, 0.4);
+const hemi = new THREE.HemisphereLight(0xbcd8ff, 0x46603a, 0.52);
 scene.add(hemi);
+
+// ===== 真实感天空穹顶（渐变 + 太阳散射）=====
+const skyUniforms = {
+  topColor:     { value: new THREE.Color(0x2e6fd8) },
+  horizonColor: { value: new THREE.Color(0xcfe8ff) },
+  sunDir:       { value: new THREE.Vector3(0.4, 0.7, 0.3).normalize() },
+  sunColor:     { value: new THREE.Color(0xfff2c8) },
+  flash:        { value: 0 }
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(460, 24, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: skyUniforms,
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform vec3 topColor; uniform vec3 horizonColor; uniform vec3 sunColor; uniform vec3 sunDir; uniform float flash;',
+      'varying vec3 vDir;',
+      'void main(){',
+      '  vec3 d = normalize(vDir);',
+      '  float h = clamp(d.y, -1.0, 1.0);',
+      '  float t = pow(clamp(h, 0.0, 1.0), 0.55);',
+      '  vec3 col = mix(horizonColor, topColor, t);',
+      '  float sd = max(dot(d, normalize(sunDir)), 0.0);',
+      '  col += sunColor * pow(sd, 220.0) * 2.4;',
+      '  col += sunColor * pow(sd, 6.0) * 0.20;',
+      '  col *= 1.0 - 0.22 * smoothstep(0.0, -0.35, h);',
+      '  col = mix(col, vec3(0.92, 0.95, 1.0), flash);',
+      '  gl_FragColor = vec4(col, 1.0);',
+      '}'
+    ].join('\n')
+  })
+);
+skyDome.frustumCulled = false;
+skyDome.renderOrder = -10;
+scene.add(skyDome);
+scene.background = null;
+
+// ===== 星空（夜间可见）=====
+const starGeo = new THREE.BufferGeometry();
+const _starPos = new Float32Array(700 * 3);
+for (let i = 0; i < 700; i++) {
+  const t = Math.random() * Math.PI * 2;
+  const u = Math.random() * 0.92 + 0.04;         // 上半球为主
+  const r = 430;
+  const y = u, rad = Math.sqrt(1 - u * u);
+  _starPos[i * 3] = Math.cos(t) * rad * r;
+  _starPos[i * 3 + 1] = y * r;
+  _starPos[i * 3 + 2] = Math.sin(t) * rad * r;
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(_starPos, 3));
+const starMat = new THREE.PointsMaterial({
+  color: 0xdde8ff, size: 1.7, sizeAttenuation: false,
+  transparent: true, opacity: 0, fog: false, depthWrite: false
+});
+const stars = new THREE.Points(starGeo, starMat);
+stars.frustumCulled = false;
+scene.add(stars);
+
+// 注：不启用 scene.environment（部分移动 GPU 上 PMREM 异常会导致画面全黑），
+// 光泽感由方向光高光 + 低粗糙度实现。
 
 // 太阳球体（视觉）
 const sunMesh = new THREE.Mesh(
@@ -1397,7 +1482,7 @@ scene.add(sunGlow);
 // 云朵（跟随玩家漂移）
 const clouds = [];
 function initClouds() {
-  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false });
   for (let i = 0; i < 16; i++) {
     const g = new THREE.Group();
     const n = 3 + Math.floor(Math.random() * 4);
@@ -1431,7 +1516,7 @@ const SEASON_COLORS = {
 };
 let seasonIndex = 0, seasonTimer = 0, seasonDuration = 12000;
 let weather = { type: 'clear', timer: 0, duration: 0, particles: [] };
-let earthquakeTime = 0, dayTime = 0;
+let earthquakeTime = 0, dayTime = 600 * 0.115;
 const DAY_LENGTH = 600; // 10分钟一天
 const MAX_WP = 80;
 
@@ -1459,21 +1544,78 @@ function spawnMeteor() {
   const ival = setInterval(() => { y+=vy*0.04; m.position.y=y; if(y<0){spawnExplosion(m.position);scene.remove(m);clearInterval(ival);} }, 30);
 }
 
+// 天空/太阳配色表 & 逐帧插值临时色
+const SKY_COLORS = {
+  topDay:   new THREE.Color(0x2e6fd8), topDusk: new THREE.Color(0x2b3a6b), topNight: new THREE.Color(0x050916),
+  horDay:   new THREE.Color(0xcfe8ff), horDusk: new THREE.Color(0xff9a52), horNight: new THREE.Color(0x0e1830),
+  sunDay:   new THREE.Color(0xfff2c8), sunDusk: new THREE.Color(0xff7a3c)
+};
+const _cTmp = new THREE.Color(), _cTmp2 = new THREE.Color();
+function _skyLerp(a, b, c, el) {
+  if (el >= 0.18) return a;
+  if (el >= -0.06) { const k = (el + 0.06) / 0.24; return _cTmp.copy(b).lerp(a, k); }
+  const k = THREE.MathUtils.clamp((el + 0.30) / 0.24, 0, 1); return _cTmp.copy(c).lerp(b, k);
+}
+
+// 阴影投射范围控制：仅玩家附近 5x5 区块投射阴影（远处无需阴影，省性能）
+let _shTick = 1, _shPX = 1e9, _shPZ = 1e9;
+function updateShadowCasters(dt) {
+  _shTick += dt;
+  if (_shTick < 0.6 && Math.abs(player.position.x - _shPX) < 4 && Math.abs(player.position.z - _shPZ) < 4) return;
+  _shTick = 0; _shPX = player.position.x; _shPZ = player.position.z;
+  const pcx = Math.floor(player.position.x / CHUNK), pcz = Math.floor(player.position.z / CHUNK);
+  for (const ck in chunkMeshes) {
+    const parts = ck.split(',');
+    const near = Math.abs(Number(parts[0]) - pcx) <= 2 && Math.abs(Number(parts[1]) - pcz) <= 2;
+    const ms = chunkMeshes[ck];
+    for (const bid in ms) {
+      const m = ms[bid];
+      const transparent = (Number(bid) === BLOCK.WATER || Number(bid) === BLOCK.GLASS);
+      const want = near && !transparent;
+      if (m.castShadow !== want) m.castShadow = want;
+    }
+  }
+}
+
 function updateSeason(dt) {
   if (!started) return;
   seasonTimer += dt; dayTime = (dayTime + dt) % DAY_LENGTH;
-  // 昼夜
+  // ===== 真实昼夜循环 =====
   const dayFrac = dayTime / DAY_LENGTH;
-  const brightness = 0.3 + 0.7 * Math.max(0, Math.cos(dayFrac * Math.PI * 2));
-  if (webglOK) {
-    ambient.intensity = 0.2 + brightness * 0.6;
-    if (ambient.intensity < 0.25) { scene.background = new THREE.Color(0x111122); scene.fog = new THREE.Fog(0x111122, RENDER_DISTANCE*CHUNK*0.5, RENDER_DISTANCE*CHUNK*1.1); }
-    else if (webglOK) { scene.background = new THREE.Color(SEASON_COLORS.sky[seasonIndex]); scene.fog = new THREE.Fog(SEASON_COLORS.fog[seasonIndex], RENDER_DISTANCE*CHUNK*0.6, RENDER_DISTANCE*CHUNK*1.15); }
-  }
-  // 太阳/月亮跟随玩家（无限地图下保持光照方向稳定）
-  sun.position.set(player.position.x + 20, 40, player.position.z + 10);
-  sun.target.position.copy(player.position);
+  const th = dayFrac * Math.PI * 2;
+  const sunEl = Math.cos(th);                 // 1=正午, -1=午夜
+  const sunAz = Math.sin(th);                 // 东→西
+  const dir = new THREE.Vector3(sunAz * 0.9, Math.max(sunEl, -0.3), 0.55).normalize();
+  const px = player.position.x, pz = player.position.z;
+  sun.position.set(px + dir.x * 130, dir.y * 130, pz + dir.z * 130);
+  sun.target.position.set(px, 0, pz);
+  sun.target.updateMatrixWorld();
   sunMesh.position.copy(sun.position);
+  sunMesh.visible = sunEl > -0.12;
+  // 光照强度 / 色温（日出日落偏橙，夜间月光冷蓝）
+  const day = THREE.MathUtils.clamp(sunEl * 2.2 + 0.42, 0, 1);
+  const dusk = THREE.MathUtils.clamp(1 - Math.abs(sunEl) * 3.0, 0, 1);
+  sun.intensity = 0.08 + day * 1.22;
+  sun.color.setRGB(1.0, 0.92 - dusk * 0.20, 0.80 - dusk * 0.40);
+  ambient.intensity = 0.075 + day * 0.19;
+  hemi.intensity = 0.12 + day * 0.42;
+  // 天空穹顶 / 雾色联动
+  skyUniforms.topColor.value.copy(_skyLerp(SKY_COLORS.topDay, SKY_COLORS.topDusk, SKY_COLORS.topNight, sunEl));
+  const hor = _skyLerp(SKY_COLORS.horDay, SKY_COLORS.horDusk, SKY_COLORS.horNight, sunEl);
+  skyUniforms.horizonColor.value.copy(hor);
+  skyUniforms.sunDir.value.copy(dir);
+  skyUniforms.sunColor.value.copy(_cTmp2.copy(SKY_COLORS.sunDusk).lerp(SKY_COLORS.sunDay, day));
+  if (scene.fog) scene.fog.color.copy(hor);
+  // 天空穹顶与星空跟随相机（无限地图下不会走出天空）
+  skyDome.position.copy(camera.position);
+  stars.position.copy(camera.position);
+  starMat.opacity = THREE.MathUtils.clamp(-sunEl * 1.8 - 0.05, 0, 0.95);
+  updateShadowCasters(dt);
+  // 水面流动
+  if (waterMat && waterMat.map) {
+    waterMat.map.offset.y = (waterMat.map.offset.y + dt * 0.035) % 1;
+    waterMat.map.offset.x = (waterMat.map.offset.x + dt * 0.008) % 1;
+  }
   if (weather.type !== 'clear') { weather.timer += dt; if (weather.timer > weather.duration) { weather.type = 'clear'; weather.timer = 0; } }
   if (earthquakeTime > 0) {
     earthquakeTime -= dt;
@@ -1487,7 +1629,7 @@ function updateSeason(dt) {
       if (i < n) {
         p.visible = true; p.position.x+=(Math.random()-0.5)*0.2; p.position.y-=(8+Math.random()*12)*dt; p.position.z+=(Math.random()-0.5)*0.2;
         if (p.position.y<0) p.position.set(player.position.x+(Math.random()-0.5)*28,22+Math.random()*12,player.position.z+(Math.random()-0.5)*28);
-        if (weather.type==='storm'&&Math.random()<0.003&&webglOK){scene.background=new THREE.Color(0xffffff);setTimeout(()=>{if(webglOK)scene.background=new THREE.Color(SEASON_COLORS.sky[seasonIndex]);},80);}
+        if (weather.type==='storm'&&Math.random()<0.003&&webglOK){skyUniforms.flash.value=0.75;setTimeout(()=>{skyUniforms.flash.value=0;},110);}
       } else { p.visible = false; }
     }
   } else { weather.particles.forEach(p=>p.visible=false); }
@@ -1810,8 +1952,8 @@ function spawnCreature(x, y, z, type) {
   const color = colors[type] || 0xffffff;
   const dk = dark[type] || 0x666666;
   const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color });
-  const dmat = new THREE.MeshLambertMaterial({ color: dk });
+  const mat = new THREE.MeshStandardMaterial({ color });
+  const dmat = new THREE.MeshStandardMaterial({ color: dk });
   // 身体（略圆润）
   const body = new THREE.Mesh(new THREE.BoxGeometry(size, size * 0.85, size * 1.25), mat);
   body.position.y = size * 0.55;
@@ -1830,13 +1972,13 @@ function spawnCreature(x, y, z, type) {
     const snout = new THREE.Mesh(new THREE.BoxGeometry(size * 0.4, size * 0.25, size * 0.2), dmat);
     snout.position.set(0, size * 0.9, size * 1.05); g.add(snout);
   } else if (type === 'cow') {
-    const horn = new THREE.Mesh(new THREE.BoxGeometry(size * 0.12, size * 0.2, size * 0.12), new THREE.MeshLambertMaterial({ color: 0xeeeec0 }));
+    const horn = new THREE.Mesh(new THREE.BoxGeometry(size * 0.12, size * 0.2, size * 0.12), new THREE.MeshStandardMaterial({ color: 0xeeeec0 }));
     horn.position.set(0, size * 1.35, size * 0.7); g.add(horn);
   } else if (type === 'sheep') {
     const wool = new THREE.Mesh(new THREE.BoxGeometry(size * 1.05, size * 0.5, size * 1.3), dmat);
     wool.position.y = size * 0.7; g.add(wool);
   } else if (type === 'chicken') {
-    const beak = new THREE.Mesh(new THREE.BoxGeometry(size * 0.15, size * 0.12, size * 0.25), new THREE.MeshLambertMaterial({ color: 0xff8800 }));
+    const beak = new THREE.Mesh(new THREE.BoxGeometry(size * 0.15, size * 0.12, size * 0.25), new THREE.MeshStandardMaterial({ color: 0xff8800 }));
     beak.position.set(0, size * 0.95, size * 1.05); g.add(beak);
   }
   // 四条腿
@@ -1910,7 +2052,7 @@ function spawnDrop(x, y, z, itemId, count) {
     const col = { [ITEM.COAL]:0x2b2b2b, [ITEM.GOLD]:0xffd700, [ITEM.GOLD_INGOT]:0xffe066,
                   [ITEM.IRON_INGOT]:0xcfcfcf, [ITEM.POTION_SPEED]:0x33ccff, [ITEM.POTION_STR]:0xff5533,
                   [ITEM.POTION_MUTATION]:0xaa44ff, [ITEM.POTION_HEAL]:0xff4466 }[itemId] || 0xbbbbbb;
-    mat = new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.25 });
+    mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25 });
   }
   const m = new THREE.Mesh(blockGeometry, mat);
   m.scale.set(0.38, 0.38, 0.38);
@@ -1987,7 +2129,19 @@ function rebuildChunk(cx, cz) {
     const mesh = new THREE.InstancedMesh(blockGeometry, blockMaterials(id), list.length);
     list.forEach((p, i) => { m4.setPosition(p[0] + 0.5, p[1] + 0.5, p[2] + 0.5); mesh.setMatrixAt(i, m4); });
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.castShadow = false; mesh.receiveShadow = false;
+    const noShadow = (id === BLOCK.WATER || id === BLOCK.GLASS);
+    mesh.castShadow = false;   // 由 updateShadowCasters 按距离启用
+    mesh.receiveShadow = true;
+    // 自然色差：打破"塑料感"（每块轻微明暗变化）
+    if (!noShadow && id !== BLOCK.NEON && id !== BLOCK.LEAVES && id !== BLOCK.GLOWSTONE) {
+      const tc = new THREE.Color();
+      for (let i = 0; i < list.length; i++) {
+        const v = 0.93 + Math.random() * 0.14;
+        tc.setRGB(v, v, v);
+        mesh.setColorAt(i, tc);
+      }
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
     scene.add(mesh);
     inst[idStr] = mesh;
   }
@@ -2880,9 +3034,9 @@ function mpDoConnect(server, token, name, username) {
 // 完整人形模型（头+身体+双臂+双腿+眼睛），四肢 pivot 在肩/髋，便于摆臂摆腿动画
 function makePlayerModel(color) {
   const g = new THREE.Group();
-  const skin = new THREE.MeshLambertMaterial({ color: color || 0xffffff });
-  const skin2 = new THREE.MeshLambertMaterial({ color: 0xd2a679 });
-  const pants = new THREE.MeshLambertMaterial({ color: 0x3a4a6a });
+  const skin = new THREE.MeshStandardMaterial({ color: color || 0xffffff });
+  const skin2 = new THREE.MeshStandardMaterial({ color: 0xd2a679 });
+  const pants = new THREE.MeshStandardMaterial({ color: 0x3a4a6a });
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1a1a2e });
   // 身体
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, 0.28), skin);
@@ -3881,9 +4035,9 @@ function spawnEnemies() {
 
 function spawnEnemy(x, y, z) {
   const color = Math.random() > 0.5 ? 0x8B4513 : 0x654321;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.7, 0.6), new THREE.MeshLambertMaterial({ color }));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.7, 0.6), new THREE.MeshStandardMaterial({ color }));
   body.position.set(x + 0.5, y + 0.85, z + 0.5);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshLambertMaterial({ color: 0xD2A679 }));
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0xD2A679 }));
   head.position.y = 0.85; body.add(head);
   scene.add(body);
   enemies.push({
@@ -3977,14 +4131,14 @@ function buildAirport(bx, bz) {
 
 function spawnGuard(x, y, z) {
   const weapon = WEAPONS[Math.floor(Math.random()*WEAPONS.length)];
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.55,1.6,0.55), new THREE.MeshLambertMaterial({color:0x224466}));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.55,1.6,0.55), new THREE.MeshStandardMaterial({color:0x224466}));
   body.position.set(x,y+0.8,z);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4,0.4,0.4), new THREE.MeshLambertMaterial({color:0xddaa77}));
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4,0.4,0.4), new THREE.MeshStandardMaterial({color:0xddaa77}));
   head.position.y=0.9;body.add(head);
-  const hat = new THREE.Mesh(new THREE.BoxGeometry(0.48,0.12,0.48), new THREE.MeshLambertMaterial({color:0x000066}));
+  const hat = new THREE.Mesh(new THREE.BoxGeometry(0.48,0.12,0.48), new THREE.MeshStandardMaterial({color:0x000066}));
   hat.position.y=1.05;body.add(hat);
   const wGeo = weapon===TOOL.GUN?new THREE.BoxGeometry(0.1,0.15,0.5):new THREE.BoxGeometry(0.1,0.6,0.1);
-  const wMesh = new THREE.Mesh(wGeo, new THREE.MeshLambertMaterial({color:weapon===TOOL.GUN?0x555555:0x888888}));
+  const wMesh = new THREE.Mesh(wGeo, new THREE.MeshStandardMaterial({color:weapon===TOOL.GUN?0x555555:0x888888}));
   wMesh.position.set(0.35,0.15,0.25);wMesh.rotation.z=-0.3;body.add(wMesh);
   scene.add(body);
   soldiers.push({mesh:body,x,y,z,vx:0,vz:0,timer:Math.random()*4,weapon,health:8,shootCD:0,guard:true,guardX:x,guardZ:z});
@@ -3992,9 +4146,9 @@ function spawnGuard(x, y, z) {
 
 function spawnNPC(x, y, z, type) {
   const colors = { villager: 0x8B7355, citizen: 0x5577aa, merchant: 0xbb8833 };
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.6, 0.55), new THREE.MeshLambertMaterial({ color: colors[type] || 0x888888 }));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.6, 0.55), new THREE.MeshStandardMaterial({ color: colors[type] || 0x888888 }));
   body.position.set(x, y + 0.8, z);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshLambertMaterial({ color: 0xffcc99 }));
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshStandardMaterial({ color: 0xffcc99 }));
   head.position.y = 0.9; body.add(head);
   scene.add(body);
   const quotes = { villager:['你好冒险者!','欢迎来到村庄','今天天气不错~'], citizen:['城市生活繁忙','需要帮助吗?','注意安全!'], merchant:['来看看我的货物','便宜卖!','铁矿石要吗?'] };
@@ -4022,19 +4176,19 @@ function spawnSoldier(x, y, z, follow) {
   const weapon = WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
   const isHired = !!follow;
   const bodyColor = isHired ? 0x2266aa : 0x335533;   // 雇佣兵蓝色，警卫绿色
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.6, 0.55), new THREE.MeshLambertMaterial({ color: bodyColor }));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.6, 0.55), new THREE.MeshStandardMaterial({ color: bodyColor }));
   body.position.set(x, y + 0.8, z);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshLambertMaterial({ color: 0xddaa77 }));
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshStandardMaterial({ color: 0xddaa77 }));
   head.position.y = 0.9; body.add(head);
   // 头盔
-  const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.15, 0.48), new THREE.MeshLambertMaterial({ color: isHired ? 0x2266aa : 0x444444 }));
+  const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.15, 0.48), new THREE.MeshStandardMaterial({ color: isHired ? 0x2266aa : 0x444444 }));
   helmet.position.y = 1.05; body.add(helmet);
   // 武器
   const wGeo = weapon === TOOL.GUN ? new THREE.BoxGeometry(0.1,0.15,0.5)
     : weapon === TOOL.ROCKET ? new THREE.CylinderGeometry(0.12,0.12,0.6,6)
     : weapon === TOOL.SPEAR ? new THREE.BoxGeometry(0.08,0.08,0.8)
     : new THREE.BoxGeometry(0.1,0.6,0.1);
-  const weaponMesh = new THREE.Mesh(wGeo, new THREE.MeshLambertMaterial({ color: weapon===TOOL.GUN?0x555555:weapon===TOOL.ROCKET?0xdd4444:0x888888 }));
+  const weaponMesh = new THREE.Mesh(wGeo, new THREE.MeshStandardMaterial({ color: weapon===TOOL.GUN?0x555555:weapon===TOOL.ROCKET?0xdd4444:0x888888 }));
   weaponMesh.position.set(0.35, 0.15, 0.25); weaponMesh.rotation.z = -0.3;
   body.add(weaponMesh);
   scene.add(body);
@@ -4256,15 +4410,15 @@ const vehicles = [];
 /* ---- 车辆模型（GTA 风格轿车） ---- */
 function makeCarMesh(color) {
   const g = new THREE.Group();
-  const paint = new THREE.MeshLambertMaterial({ color });
+  const paint = new THREE.MeshStandardMaterial({ color });
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 3.6), paint);
   body.position.y = 0.62; g.add(body);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.62, 1.9), new THREE.MeshLambertMaterial({ color: 0x11151d }));
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.62, 1.9), new THREE.MeshStandardMaterial({ color: 0x11151d }));
   cabin.position.set(0, 1.2, -0.1); g.add(cabin);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.12, 2.0), paint);
   roof.position.set(0, 1.53, -0.1); g.add(roof);
   const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 10);
-  const wheelMat = new THREE.MeshLambertMaterial({ color: 0x14161a });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x14161a });
   const wheels = [];
   for (const lx of [-1, 1]) for (const lz of [-1.2, 1.2]) {
     const w = new THREE.Mesh(wheelGeo, wheelMat);
@@ -4336,10 +4490,10 @@ function spawnVehicles() {
   addVehicle(CITY_CX + 2.5, CITY_CZ + 6.5, 0, 0x39d0ff);   // 广场边的主车
   // 飞机
   const planeGroup = new THREE.Group();
-  planeGroup.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.4, 3), new THREE.MeshLambertMaterial({ color: 0xd8dde3 })));
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(5, 0.1, 1), new THREE.MeshLambertMaterial({ color: 0xb8bdc4 }));
+  planeGroup.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.4, 3), new THREE.MeshStandardMaterial({ color: 0xd8dde3 })));
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(5, 0.1, 1), new THREE.MeshStandardMaterial({ color: 0xb8bdc4 }));
   wing.position.set(0, 0, -0.3); planeGroup.add(wing);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 0.2), new THREE.MeshLambertMaterial({ color: 0xdd4444 }));
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 0.2), new THREE.MeshStandardMaterial({ color: 0xdd4444 }));
   tail.position.set(0, 0.3, -1.4); planeGroup.add(tail);
   planeGroup.position.set(WORLD_HALF + 18, CITY_GROUND + 3, WORLD_HALF + 18);
   scene.add(planeGroup);
@@ -4413,10 +4567,10 @@ function spawnCustomVehicle(type) {
     return v;
   }
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(1,0.4,3),new THREE.MeshLambertMaterial({color:0xcccccc})));
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(5,0.1,1),new THREE.MeshLambertMaterial({color:0xaaaaaa})));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(1,0.4,3),new THREE.MeshStandardMaterial({color:0xcccccc})));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(5,0.1,1),new THREE.MeshStandardMaterial({color:0xaaaaaa})));
   g.children[1].position.set(0,0,-0.3);
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(1.5,0.8,0.2),new THREE.MeshLambertMaterial({color:0xdd4444})));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(1.5,0.8,0.2),new THREE.MeshStandardMaterial({color:0xdd4444})));
   g.children[2].position.set(0,0.3,-1.4);
   g.position.set(pos.x + 6, groundYAt(pos.x + 6, pos.z + 6) + 6, pos.z + 6);
   scene.add(g);
