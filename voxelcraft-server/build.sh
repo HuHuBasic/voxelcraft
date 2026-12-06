@@ -23,7 +23,7 @@ echo "==> 构建 Windows GUI 版 (无控制台窗口 / 托盘常驻)"
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-H=windowsgui -s -w" -o dist/VoxelCraftServer.exe .
 
 echo "==> 构建 Windows 控制台版 (命令行 / 日志)"
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-H=console -s -w" -o dist/VoxelCraftServer-Console.exe .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/VoxelCraftServer-Console.exe .
 
 # ---------- Linux 包 ----------
 mkdir -p "pkg/$APP-linux"
