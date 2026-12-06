@@ -1,9 +1,10 @@
+//go:build !notray
+
 package main
 
 import (
 	_ "embed"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 
@@ -31,10 +32,6 @@ func systrayAvailable() bool {
 func runTray(noOpen bool) {
 	trayNoOpen = noOpen
 	systray.Run(onTrayReady, nil)
-}
-
-func dashboardURL() string {
-	return "http://localhost:" + itoa(gs.port) + "/dashboard"
 }
 
 func onTrayReady() {
@@ -80,40 +77,4 @@ func onTrayReady() {
 			}
 		}
 	}()
-}
-
-// openBrowser 用系统默认浏览器打开 URL（无需第三方依赖）
-func openBrowser(url string) {
-	var cmd string
-	var args []string
-	switch runtime.GOOS {
-	case "windows":
-		cmd = "rundll32"
-		args = []string{"url.dll,FileProtocolHandler", url}
-	case "darwin":
-		cmd = "open"
-		args = []string{url}
-	default:
-		cmd = "xdg-open"
-		args = []string{url}
-	}
-	_ = exec.Command(cmd, args...).Start()
-}
-
-// openFile 用系统默认程序打开文件/文件夹
-func openFile(path string) {
-	var cmd string
-	var args []string
-	switch runtime.GOOS {
-	case "windows":
-		cmd = "rundll32"
-		args = []string{"url.dll,FileProtocolHandler", path}
-	case "darwin":
-		cmd = "open"
-		args = []string{path}
-	default:
-		cmd = "xdg-open"
-		args = []string{path}
-	}
-	_ = exec.Command(cmd, args...).Start()
 }
