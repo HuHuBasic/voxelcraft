@@ -32,7 +32,7 @@ var colors = []string{
 
 type User struct {
 	Username     string `json:"username"`
-	PasswordHash string `json:"passwordHash"`
+	PasswordHash string `json:"-"`
 	Name         string `json:"name"`
 	CreatedAt    int64  `json:"createdAt"`
 	Op           bool   `json:"op"`
