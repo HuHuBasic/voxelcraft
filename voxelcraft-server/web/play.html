@@ -483,6 +483,7 @@
   }
   body.driving #driveControls { display: flex; }
   body.driving #touchActions { display: none; }
+  body.driving #weaponBar, body.driving #shopPrompt, body.driving #crosshair { display: none !important; }
   .drive-btn {
     width: 76px; height: 76px; border-radius: 50%; pointer-events: auto;
     display: flex; align-items: center; justify-content: center;
@@ -494,6 +495,7 @@
   #tGas { background: rgba(46,204,113,0.38); }
   #tBrake { background: rgba(231,76,60,0.38); }
   #tHand { width: 56px; height: 56px; font-size: 19px; background: rgba(241,196,15,0.3); }
+  #tFix { width: 56px; height: 56px; font-size: 18px; background: rgba(155,89,182,0.32); }
   #tExit { width: 56px; height: 56px; font-size: 20px; background: rgba(255,255,255,0.16); }
 
   #shopPrompt {
@@ -570,7 +572,7 @@
   @media (max-height: 520px) {
     #driveControls { bottom: 84px; gap: 8px; }
     .drive-btn { width: 62px; height: 62px; font-size: 22px; }
-    #tHand, #tExit { width: 48px; height: 48px; font-size: 17px; }
+    #tHand, #tExit, #tFix { width: 48px; height: 48px; font-size: 17px; }
     #weaponBar { bottom: 80px; }
     .wslot { width: 40px; height: 40px; font-size: 18px; }
     #touchActions { bottom: 46px; right: 18px; gap: 7px; }
@@ -593,7 +595,7 @@
   <div class="splash-track"><div class="splash-fill" id="splashFill"></div></div>
   <div class="splash-tip" id="splashTip">正在生成世界…</div>
   <button id="splashRetry">加载较慢？点我重新加载</button>
-  <div id="splashVer">v2.6.0</div>
+  <div id="splashVer">v2.6.1</div>
 </div>
 <script>
 (function () {
@@ -775,6 +777,7 @@
     <div class="drive-btn" id="tGas" title="油门">▲</div>
     <div class="drive-btn" id="tBrake" title="刹车 / 倒车">▼</div>
     <div class="drive-btn" id="tHand" title="手刹">✋</div>
+    <div class="drive-btn" id="tFix" title="脱困 / 挪车">🔧</div>
   </div>
   <div id="touchSave" style="position:absolute;top:10px;right:40%;display:flex;gap:6px;pointer-events:all;">
     <button id="tSave" style="padding:6px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.4);color:#fff;font-size:11px;">💾存</button>
@@ -1032,7 +1035,7 @@ const REACH = 6;                // 操作距离
 
 // 网络协议版本（用于与服务端握手协商；新老/未来版本均可兼容联机）
 const NET_PROTOCOL = 1;
-const GAME_VERSION = '2.6.0';
+const GAME_VERSION = '2.6.1';
 
 // 默认服务器地址
 let PUBLIC_RELAY = 'wss://basicgame.cc.cd';
@@ -1328,6 +1331,8 @@ const textures = {
     ctx.fillStyle = '#e8c33a';
     for (let y = 0; y < s; y += 10) ctx.fillRect(s * 0.44, y, s * 0.1, 6);
   }),
+  // 路面侧壁：纯沥青，避免路基侧面露出黄线变成"警示带"
+  roadSide: makeTexture((ctx, s) => noisePixels(ctx, s, '#2b2e34', 12)),
   sidewalk: makeTexture((ctx, s) => {
     noisePixels(ctx, s, '#b9b5ad', 10);
     ctx.strokeStyle = '#928e86';
@@ -1413,7 +1418,7 @@ function blockMaterials(blockId) {
     case BLOCK.WOOL_RED: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.woolRed, ...opts }));
     case BLOCK.WOOL_BLUE: return Array(6).fill(new THREE.MeshStandardMaterial({ map: textures.woolBlue, ...opts }));
     case BLOCK.ROAD: {
-      const side = new THREE.MeshStandardMaterial({ map: textures.road });
+      const side = new THREE.MeshStandardMaterial({ map: textures.roadSide });
       const top = new THREE.MeshStandardMaterial({ map: textures.roadTop });
       return [side, side, top, side, side, side];
     }
@@ -1557,7 +1562,8 @@ function collectBreakMat() {
 }
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87CEEB);
-scene.fog = new THREE.Fog(0x87CEEB, RENDER_DISTANCE * CHUNK * 0.6, RENDER_DISTANCE * CHUNK * 1.15);
+// 雾的远端必须收在几何边界之内，否则会看到世界"断口"
+scene.fog = new THREE.Fog(0x87CEEB, RENDER_DISTANCE * CHUNK * 0.68, RENDER_DISTANCE * CHUNK * 0.98);
 
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 1000);
 
@@ -1896,7 +1902,9 @@ function delBlock(x, y, z) { blocks.delete(key(x, y, z)); persistEdits.set(key(x
 const CITY_CX = WORLD_HALF, CITY_CZ = WORLD_HALF;   // 城市中心 = 出生点
 const CITY_CELL = 24;        // 街区尺寸
 const CITY_ROAD = 6;         // 马路宽度
-const CITY_CELLS = 60;       // 城市半径（rel 空间半宽）
+const CITY_CELLS = 96;       // 城市半径（rel 空间半宽，8×8 完整街区）
+const CITY_CELL_MIN = -4, CITY_CELL_MAX = 3;
+const CITY_RAMP = 22;        // 城墙外的缓坡宽度（格）
 const CITY_GROUND = 14;      // 城市地面高度（平台）
 
 // 返回某列在城市中的位置信息；不在城市内返回 null
@@ -1910,6 +1918,39 @@ function cityProfile(wx, wz) {
   const inBX = lx >= 9 && lx <= 20, inBZ = lz >= 9 && lz <= 20;
   const plaza = (ci === 0 && cj === 0);
   return { zone: (inBX && inBZ && !plaza) ? 'building' : 'walk', ci, cj, lx, lz, inBX, inBZ };
+}
+
+// 城市边界外的距离（城内返回 0），斜向也平滑
+function cityOutsideDistance(wx, wz) {
+  const rel = wx - CITY_CX + 12, rez = wz - CITY_CZ + 12;
+  const dx = Math.max(0, Math.max(-CITY_CELLS - rel, rel - (CITY_CELLS - 1)));
+  const dz = Math.max(0, Math.max(-CITY_CELLS - rez, rez - (CITY_CELLS - 1)));
+  return Math.sqrt(dx * dx + dz * dz);
+}
+
+// 城郊路网：沿用城市 24 格网格向外延伸，保证马路不会在城市边界断掉
+const SUBURB_RANGE = 300;
+function suburbRoad(wx, wz) {
+  const rel = wx - CITY_CX + 12, rez = wz - CITY_CZ + 12;
+  if (rel < -SUBURB_RANGE || rel > SUBURB_RANGE || rez < -SUBURB_RANGE || rez > SUBURB_RANGE) return false;
+  const lx = ((rel % CITY_CELL) + CITY_CELL) % CITY_CELL;
+  const lz = ((rez % CITY_CELL) + CITY_CELL) % CITY_CELL;
+  return lx < CITY_ROAD || lz < CITY_ROAD;
+}
+
+// 城郊路基高度：超低频噪声，坡缓、不淹水、不出现断头台阶
+function suburbHeight(wx, wz) {
+  const n = fbm(wx * 0.017 + 77.5, wz * 0.017 + 31.5);
+  const h = Math.floor(n * 16) + 10;
+  return Math.max(SEA_LEVEL + 2, Math.min(32, h));
+}
+
+// 路肩：紧贴路边的 3 格，向路基高度靠拢，避免路面两侧出现沟壑
+function suburbShoulder(wx, wz) {
+  for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2],[3,0],[-3,0],[0,3],[0,-3]]) {
+    if (suburbRoad(wx + dx, wz + dz)) return true;
+  }
+  return false;
 }
 
 // 只写入当前分块覆盖的列，避免跨分块脏数据
@@ -1926,13 +1967,15 @@ function cityCellOrigin(ci, cj) {
 
 function buildCityInChunk(cx, cz) {
   const ox = cx * CHUNK, oz = cz * CHUNK;
-  for (let ci = -3; ci <= 2; ci++) {
-    for (let cj = -3; cj <= 2; cj++) {
+  for (let ci = CITY_CELL_MIN; ci <= CITY_CELL_MAX; ci++) {
+    for (let cj = CITY_CELL_MIN; cj <= CITY_CELL_MAX; cj++) {
       const o = cityCellOrigin(ci, cj);
       const bx0 = o.x + 9, bz0 = o.z + 9, bx1 = bx0 + 12, bz1 = bz0 + 12;
       // 建筑足迹与分块无交集则跳过（人行道/路灯范围收窄一点）
       if (bx1 + 4 < ox || bx0 - 4 >= ox + CHUNK || bz1 + 4 < oz || bz0 - 4 >= oz + CHUNK) continue;
+      const edgeCell = (ci === CITY_CELL_MIN || ci === CITY_CELL_MAX || cj === CITY_CELL_MIN || cj === CITY_CELL_MAX);
       if (ci === 0 && cj === 0) buildPlaza(o.x, o.z, ox, oz);
+      else if (edgeCell) buildEdgeLot(ci, cj, bx0, bz0, ox, oz);
       else buildTower(ci, cj, bx0, bz0, ox, oz);
       buildStreetFurniture(ci, cj, o.x, o.z, bx0, bz0, ox, oz);
     }
@@ -1982,6 +2025,34 @@ function buildTower(ci, cj, bx0, bz0, ox, oz) {
   // 楼顶霓虹边框
   if (neonOn) {
     for (let x = bx0 + 1; x < x1 - 1; x += 2) cSet(x, topY + 1, bz0, BLOCK.NEON, ox, oz);
+  }
+}
+
+// 城郊地块：低矮仓库 / 空地，避免最外圈出现被截断的高楼
+function buildEdgeLot(ci, cj, bx0, bz0, ox, oz) {
+  const r = hash2(ci * 31 + 7, cj * 47 + 13);
+  const gy = CITY_GROUND + 1;
+  if (r < 0.5) {
+    const w = 5 + Math.floor(r * 9), d = 5 + Math.floor(hash2(ci * 5 + 3, cj * 9 + 11) * 9);
+    const h = 2 + Math.floor(hash2(ci * 17 + 2, cj * 23 + 5) * 3);
+    const x0 = bx0 + 1, z0 = bz0 + 1, x1 = x0 + w, z1 = z0 + d;
+    for (let x = x0; x <= x1; x++) {
+      for (let z = z0; z <= z1; z++) {
+        const shell = (x === x0 || x === x1 || z === z0 || z === z1);
+        for (let y = gy; y < gy + h; y++) cSet(x, y, z, shell ? BLOCK.SIDEWALK : BLOCK.BRICK, ox, oz);
+        cSet(x, gy + h, z, BLOCK.SIDEWALK, ox, oz);
+      }
+    }
+    cSet(x0, gy + 1, z0, BLOCK.GLOWSTONE, ox, oz);
+  } else {
+    // 空地：几棵树 + 花坛
+    for (let i = 0; i < 3; i++) {
+      const tx = bx0 + 2 + Math.floor(hash2(ci * 7 + i * 13, cj * 11 + 3) * 9);
+      const tz = bz0 + 2 + Math.floor(hash2(ci * 13 + i * 5, cj * 17 + 7) * 9);
+      cSet(tx, gy, tz, BLOCK.LEAVES, ox, oz);
+      cSet(tx, gy + 1, tz, BLOCK.LEAVES, ox, oz);
+      cSet(tx, gy + 2, tz, BLOCK.LEAVES, ox, oz);
+    }
   }
 }
 
@@ -2041,6 +2112,23 @@ function generateChunk(cx, cz) {
         height = CITY_GROUND;
         topBlock = city.zone === 'road' ? BLOCK.ROAD : BLOCK.SIDEWALK;
         fillBlock = BLOCK.COBBLESTONE;
+      } else {
+        // 城外：路网继续延伸 + 城墙外做缓坡，避免地面/马路突然断掉
+        const onRoad = suburbRoad(wx, wz);
+        if (onRoad) {
+          height = suburbHeight(wx, wz);
+          topBlock = BLOCK.ROAD;
+          fillBlock = BLOCK.COBBLESTONE;
+        } else if (suburbShoulder(wx, wz)) {
+          height = Math.round(suburbHeight(wx, wz) * 0.8 + height * 0.2);
+        }
+        const edgeD = cityOutsideDistance(wx, wz);
+        if (edgeD < CITY_RAMP) {
+          const t = edgeD / CITY_RAMP;                  // 0 = 城墙脚，1 = 完全自然
+          const sh = onRoad ? suburbHeight(wx, wz) : height;
+          height = Math.round(CITY_GROUND + (sh - CITY_GROUND) * t);
+          if (onRoad) { topBlock = BLOCK.ROAD; fillBlock = BLOCK.COBBLESTONE; }
+        }
       }
       for (let y = 0; y <= height; y++) {
         let id = BLOCK.STONE;
@@ -4067,6 +4155,10 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     toggleRide();
   }
+  if (e.code === 'KeyG' && playerStats.riding) {
+    e.preventDefault();
+    recoverVehicle(playerStats.riding);
+  }
 });
 
 // UI 事件
@@ -4203,6 +4295,12 @@ function initTouchControls() {
   if (exitBtn) {
     exitBtn.addEventListener('touchstart', e => { e.preventDefault(); toggleRide(); }, { passive: false });
     exitBtn.addEventListener('mousedown', e => { e.preventDefault(); toggleRide(); });
+  }
+  const fixBtn = document.getElementById('tFix');
+  if (fixBtn) {
+    const fix = e => { if (e) e.preventDefault(); recoverVehicle(playerStats.riding); };
+    fixBtn.addEventListener('touchstart', fix, { passive: false });
+    fixBtn.addEventListener('mousedown', fix);
   }
 
   document.getElementById('tRecipe').addEventListener('touchstart', e => {
@@ -5108,16 +5206,45 @@ const vehicles = [];
 // 驾驶踏板（触屏按钮 / 鼠标也能按）
 const carCtrl = { gas: false, brake: false, hand: false };
 
-/* ---- 车辆模型（GTA 风格轿车） ---- */
-function makeCarMesh(color) {
+/* ---- 车辆模型（GTA 风格轿车 + 车内司机） ---- */
+const DRIVER_SKINS = [0x2f3a4a, 0x7a2f2f, 0x2f5a3a, 0x40304f, 0x24506a, 0x6a5a2f];
+
+function makeCarDriver(skin) {
+  const d = makePlayerModel(skin || 0xf0c8a0);
+  d.scale.setScalar(0.82);
+  d.position.set(-0.42, -0.06, 0.1);      // 左舵驾驶位
+  const ud = d.userData;
+  if (ud) {
+    ud.legL.visible = false; ud.legR.visible = false;   // 坐姿只露上半身
+    ud.armL.rotation.x = -1.05; ud.armR.rotation.x = -1.05;
+  }
+  return d;
+}
+
+function makeCarMesh(color, skin) {
   const g = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color });
+  const paint = new THREE.MeshStandardMaterial({ color, metalness: 0.35, roughness: 0.42 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 3.6), paint);
   body.position.y = 0.62; g.add(body);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.62, 1.9), new THREE.MeshStandardMaterial({ color: 0x11151d }));
+  // 车窗做成半透明，能看见里面的司机
+  const glass = new THREE.MeshStandardMaterial({
+    color: 0x243040, transparent: true, opacity: 0.28, roughness: 0.1, metalness: 0.3, depthWrite: false
+  });
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.62, 1.9), glass);
   cabin.position.set(0, 1.2, -0.1); g.add(cabin);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.12, 2.0), paint);
   roof.position.set(0, 1.53, -0.1); g.add(roof);
+  // 座椅
+  const seatMat = new THREE.MeshStandardMaterial({ color: 0x2a2f38 });
+  for (const sx of [-0.42, 0.42]) {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.46), seatMat);
+    seat.position.set(sx, 0.94, -0.3); g.add(seat);
+  }
+  // 方向盘
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.032, 5, 12),
+    new THREE.MeshStandardMaterial({ color: 0x12161c }));
+  rim.position.set(-0.42, 1.06, 0.56); rim.rotation.x = Math.PI / 2 - 0.3; g.add(rim);
+  // 车轮
   const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 10);
   const wheelMat = new THREE.MeshStandardMaterial({ color: 0x14161a });
   const wheels = [];
@@ -5137,7 +5264,10 @@ function makeCarMesh(color) {
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.08), tlMat);
     tl.position.set(lx, 0.68, -1.82); g.add(tl);
   }
-  g.userData = { wheels };
+  // 司机
+  const driver = makeCarDriver(skin);
+  g.add(driver);
+  g.userData = { wheels, driver, cabin, rim };
   return g;
 }
 
@@ -5155,12 +5285,13 @@ function isChunkLoadedAt(x, z) {
 }
 
 function addVehicle(x, z, yaw, color) {
-  const mesh = makeCarMesh(color);
+  const mesh = makeCarMesh(color, DRIVER_SKINS[vehicles.length % DRIVER_SKINS.length]);
   const ready = isChunkLoadedAt(x, z);
   mesh.position.set(x, ready ? groundYAt(x, z) : CITY_GROUND + 1, z);
+  mesh.rotation.order = 'YXZ';
   mesh.rotation.y = yaw;
   scene.add(mesh);
-  const v = { mesh, type: 'car', yaw, speed: 0, needSnap: !ready };
+  const v = { mesh, type: 'car', yaw, speed: 0, needSnap: !ready, tiltX: 0, tiltZ: 0 };
   vehicles.push(v);
   return v;
 }
@@ -5172,7 +5303,10 @@ function snapVehiclesToGround() {
     const x = v.mesh.position.x, z = v.mesh.position.z;
     if (!isChunkLoadedAt(x, z)) continue;
     const gy = groundYAt(x, z);
-    if (Math.abs(gy - v.mesh.position.y) > 0.3) { v.mesh.position.y = gy; v.needSnap = false; }
+    if (Math.abs(gy - v.mesh.position.y) > 0.3) {
+      v.mesh.position.y = gy; v.needSnap = false;
+      v.mesh.rotation.x = 0; v.mesh.rotation.z = 0;
+    }
   }
 }
 
@@ -5182,6 +5316,7 @@ function spawnVehicles() {
   let i = 0;
   for (let ci = -2; ci <= 1; ci++) {
     for (let cj = -2; cj <= 1; cj++) {
+      if ((ci + cj) % 2 !== 0) continue;          // 隔一个街区停一辆，控制面数
       const o = cityCellOrigin(ci, cj);
       addVehicle(o.x + 2, o.z + 8 + (i % 3) * 4, 0, colors[i % colors.length]);
       addVehicle(o.x + 4.5, o.z + 15 - (i % 2) * 5, Math.PI, colors[(i + 3) % colors.length]);
@@ -5201,6 +5336,123 @@ function spawnVehicles() {
   vehicles.push({ mesh: planeGroup, type: 'plane', speed: 25, airborne: true, yaw: 0 });
 }
 
+/* ---- 车体碰撞：12 个采样点覆盖车身四角与侧面，避免穿墙 ---- */
+const CAR_HALF_W = 0.96, CAR_HALF_L = 1.74;
+
+function carSolidAt(x, y, z) {
+  const b = getBlock(x, y, z);
+  return b !== undefined && b !== BLOCK.WATER && b !== BLOCK.LEAVES;
+}
+
+function carBlocked(cx, cy, cz, yaw) {
+  const fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const u = CAR_HALF_W - 0.08, v = CAR_HALF_L - 0.08;
+  const y0 = Math.floor(cy + 0.35), y1 = Math.floor(cy + 1.05);
+  const pts = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let k = 0; k < pts.length; k++) {
+    const su = pts[k][0], sv = pts[k][1];
+    const bx = Math.floor(cx + rx * u * su + fx * v * sv);
+    const bz = Math.floor(cz + rz * u * su + fz * v * sv);
+    for (let y = y0; y <= y1; y++) if (carSolidAt(bx, y, bz)) return true;
+  }
+  return false;
+}
+
+// 四个车轮位置采样地面 → 平均高度 + 俯仰/侧倾
+function carGround(cx, cz, yaw) {
+  const fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const hw = 0.78, hl = 1.15;
+  const fl = groundYAt(cx + fx * hl - rx * hw, cz + fz * hl - rz * hw);
+  const fr = groundYAt(cx + fx * hl + rx * hw, cz + fz * hl + rz * hw);
+  const bl = groundYAt(cx - fx * hl - rx * hw, cz - fz * hl - rz * hw);
+  const br = groundYAt(cx - fx * hl + rx * hw, cz - fz * hl + rz * hw);
+  return {
+    max: Math.max(fl, fr, bl, br),
+    pitch: Math.atan2((fl + fr) / 2 - (bl + br) / 2, 2 * hl),
+    roll: Math.atan2((fl + bl) / 2 - (fr + br) / 2, 2 * hw),
+    wet: (fl <= SEA_LEVEL + 1 && fr <= SEA_LEVEL + 1 && bl <= SEA_LEVEL + 1 && br <= SEA_LEVEL + 1)
+  };
+}
+
+// 分步位移：高速也不会穿过一格厚的墙
+function tryMoveVehicle(v, dx, dz) {
+  const dist = Math.hypot(dx, dz);
+  if (dist < 1e-6) return true;
+  const steps = Math.max(1, Math.ceil(dist / 0.35));
+  const sx = dx / steps, sz = dz / steps;
+  for (let i = 0; i < steps; i++) {
+    const nx = v.mesh.position.x + sx, nz = v.mesh.position.z + sz;
+    if (!isChunkLoadedAt(nx, nz)) return false;
+    if (carBlocked(nx, v.mesh.position.y, nz, v.yaw)) return false;
+    v.mesh.position.x = nx; v.mesh.position.z = nz;
+  }
+  return true;
+}
+
+// 车与车互相推开，避免叠在一起穿模
+function separateVehicles(v) {
+  const p = v.mesh.position;
+  for (const o of vehicles) {
+    if (o === v || o.type !== 'car') continue;
+    const q = o.mesh.position;
+    let dx = p.x - q.x, dz = p.z - q.z;
+    let d = Math.hypot(dx, dz);
+    const minD = 2.45;
+    if (d >= minD) continue;
+    if (d < 0.001) { dx = 1; dz = 0; d = 1; }
+    const push = (minD - d) / d;
+    const nx = p.x + dx * push, nz = p.z + dz * push;
+    if (isChunkLoadedAt(nx, nz) && !carBlocked(nx, p.y, nz, v.yaw)) { p.x = nx; p.z = nz; }
+    v.speed *= 0.55;
+  }
+}
+
+// 卡住时把车挪到最近空地
+function recoverVehicle(v) {
+  if (!v) return;
+  const p = v.mesh.position;
+  for (let r = 0; r <= 9; r += 1.5) {
+    for (let a = 0; a < 10; a++) {
+      const ang = (a / 10) * Math.PI * 2;
+      const x = p.x + Math.cos(ang) * r, z = p.z + Math.sin(ang) * r;
+      if (!isChunkLoadedAt(x, z)) continue;
+      const gy = groundYAt(x, z);
+      if (gy <= SEA_LEVEL + 1) continue;
+      if (!carBlocked(x, gy, z, v.yaw)) {
+        p.set(x, gy, z);
+        v.speed = 0; v.tiltX = 0; v.tiltZ = 0;
+        v.mesh.rotation.x = 0; v.mesh.rotation.z = 0;
+        showToast('🔧 已把车挪到空地');
+        return;
+      }
+    }
+  }
+  showToast('⚠️ 周围都是障碍，试试倒车');
+}
+
+/* ---- 车内玩家模型 ---- */
+let cockpitAvatar = null;
+function showCockpit(v) {
+  if (!cockpitAvatar) {
+    cockpitAvatar = makePlayerModel(0x3fa9f5);
+    cockpitAvatar.scale.setScalar(0.82);
+    cockpitAvatar.position.set(-0.42, -0.06, 0.1);
+    const ud = cockpitAvatar.userData;
+    if (ud) {
+      ud.legL.visible = false; ud.legR.visible = false;
+      ud.armL.rotation.x = -1.05; ud.armR.rotation.x = -1.05;
+    }
+  }
+  v.mesh.add(cockpitAvatar);
+  cockpitAvatar.visible = true;
+}
+function hideCockpit() {
+  if (cockpitAvatar && cockpitAvatar.parent) cockpitAvatar.parent.remove(cockpitAvatar);
+  if (cockpitAvatar) cockpitAvatar.visible = false;
+}
+
 /* ---- 驾驶物理：油门 / 刹车 / 倒车 / 转向 / 碰撞 ---- */
 function updateVehicles(dt) {
   if (!started || !playerStats.riding) return;
@@ -5217,6 +5469,11 @@ function updateVehicles(dt) {
     if (Math.abs(throttle) > 0.1) v.mesh.position.addScaledVector(dir, v.speed * dt * Math.sign(throttle));
     if (isTouchDevice ? touchInput.jump : keys['Space']) v.mesh.position.y += 7 * dt;
     if (!isTouchDevice && keys['ShiftLeft']) v.mesh.position.y -= 7 * dt;
+    // 高度与范围限制，别飞出世界
+    v.mesh.position.y = Math.max(CITY_GROUND + 2, Math.min(70, v.mesh.position.y));
+    const lim = SUBURB_RANGE + 60;
+    v.mesh.position.x = Math.max(CITY_CX - lim, Math.min(CITY_CX + lim, v.mesh.position.x));
+    v.mesh.position.z = Math.max(CITY_CZ - lim, Math.min(CITY_CZ + lim, v.mesh.position.z));
     v.mesh.rotation.set(0, camYaw, dir.y * 0.35);
     player.position.copy(v.mesh.position);
     player.velocity.set(0, 0, 0);
@@ -5232,42 +5489,51 @@ function updateVehicles(dt) {
   } else {
     v.speed *= Math.max(0, 1 - 1.7 * dt);
   }
-  v.speed = Math.max(-7, Math.min(20, v.speed));
+  v.speed = Math.max(-7, Math.min(22, v.speed));
 
-  const grip = Math.min(1, Math.abs(v.speed) / 6);
+  // 转向（低速几乎不打方向，倒车时方向相反）
+  const grip = Math.min(1, Math.abs(v.speed) / 5);
   const dirSign = v.speed < -0.3 ? -1 : 1;
-  // 车头朝 +Z，镜头在车后；D（steer=+1）应向右转 → yaw 减小
-  v.yaw -= steer * 2.1 * grip * dirSign * dt;
+  if (Math.abs(steer) > 0.05 && grip > 0.02) {
+    const oldYaw = v.yaw;
+    v.yaw -= steer * 2.1 * grip * dirSign * dt;
+    if (carBlocked(v.mesh.position.x, v.mesh.position.y, v.mesh.position.z, v.yaw)) v.yaw = oldYaw;
+  }
 
   const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
-  const nx = v.mesh.position.x + fx * v.speed * dt;
-  const nz = v.mesh.position.z + fz * v.speed * dt;
-  const gy = groundYAt(nx, nz);
-
-  let blocked = false;
-  // 前方分块还没加载 → 先当墙挡住，避免掉进未生成地形
-  if (!isChunkLoadedAt(nx, nz)) blocked = true;
-  const probeY = Math.floor(gy + 0.9);
-  for (const off of [1.7, 0.8]) {
-    const bx = Math.floor(nx + fx * off), bz = Math.floor(nz + fz * off);
-    for (let dy = 0; dy <= 1; dy++) {
-      const b = getBlock(bx, probeY + dy, bz);
-      if (b !== undefined && b !== BLOCK.WATER) { blocked = true; break; }
-    }
-    if (blocked) break;
+  const moved = tryMoveVehicle(v, fx * v.speed * dt, fz * v.speed * dt);
+  if (!moved) {
+    // 撞墙：轻微回弹，速度归零，避免贴墙抖动
+    v.speed = -v.speed * 0.12;
+    if (Math.abs(v.speed) < 0.35) v.speed = 0;
+  } else {
+    separateVehicles(v);
   }
-  if (!blocked && Math.abs(gy - v.mesh.position.y) > 1.8) blocked = true;
 
-  if (blocked) { v.speed *= -0.22; }
-  else { v.mesh.position.x = nx; v.mesh.position.z = nz; }
+  // 地面吸附 + 车身姿态（上坡抬头、左右倾斜）
+  const gi = carGround(v.mesh.position.x, v.mesh.position.z, v.yaw);
+  let targetY = gi.max;
+  if (gi.wet) targetY = Math.max(targetY, SEA_LEVEL + 1.05);   // 落水不沉底
+  if (v.mesh.position.y > targetY + 0.06) {
+    v.mesh.position.y = Math.max(targetY, v.mesh.position.y - 20 * dt);
+    if (gi.wet) v.speed *= 0.92;
+  } else {
+    v.mesh.position.y += (targetY - v.mesh.position.y) * Math.min(1, dt * 14);
+  }
+  // 掉出世界兜底
+  if (v.mesh.position.y < -8) { recoverVehicle(v); }
 
-  v.mesh.position.y += (gy - v.mesh.position.y) * Math.min(1, dt * 12);
-  v.mesh.rotation.y = v.yaw;
+  const tp = Math.max(-0.35, Math.min(0.35, gi.pitch));
+  const tr = Math.max(-0.35, Math.min(0.35, gi.roll));
+  v.tiltX += (tp - v.tiltX) * Math.min(1, dt * 8);
+  v.tiltZ += (tr - v.tiltZ) * Math.min(1, dt * 8);
+  v.mesh.rotation.set(-v.tiltX, v.yaw, -v.tiltZ, 'YXZ');
 
   const ud = v.mesh.userData;
   if (ud && ud.wheels) for (const w of ud.wheels) w.rotation.x += v.speed * dt * 2.4;
+  if (ud && ud.rim) ud.rim.rotation.z = -steer * 0.5;
 
-  player.position.set(v.mesh.position.x, v.mesh.position.y + 0.25, v.mesh.position.z);
+  player.position.set(v.mesh.position.x, v.mesh.position.y + 0.2, v.mesh.position.z);
   player.velocity.set(0, 0, 0);
 
   updateCarHud(v);
@@ -5308,18 +5574,35 @@ function spawnCustomVehicle(type) {
 function toggleRide() {
   if (playerStats.riding) {
     const v = playerStats.riding;
-    playerStats.riding = null;
-    // 从车身侧面下车
-    const sx = v.mesh.position.x + Math.sin(v.yaw + Math.PI / 2) * 2.2;
-    const sz = v.mesh.position.z + Math.cos(v.yaw + Math.PI / 2) * 2.2;
-    player.position.set(sx, groundYAt(sx, sz) + 0.2, sz);
+    // 下车点依次尝试：右侧 → 左侧 → 车后，保证不卡进墙里
+    const sy = Math.sin(v.yaw + Math.PI / 2) * 2.4;
+    const cy = Math.cos(v.yaw + Math.PI / 2) * 2.4;
+    const backs = [[sy, cy], [-sy, -cy], [-Math.sin(v.yaw) * 3.2, -Math.cos(v.yaw) * 3.2]];
+    let placed = false;
+    for (const [ox, oz] of backs) {
+      const sx = v.mesh.position.x + ox, sz = v.mesh.position.z + oz;
+      if (!isChunkLoadedAt(sx, sz)) continue;
+      const gy = groundYAt(sx, sz);
+      const py = Math.max(gy, v.mesh.position.y);
+      if (py < SEA_LEVEL + 1) continue;
+      if (!carBlocked(sx, py, sz, v.yaw)) {
+        player.position.set(sx, py + 0.05, sz);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) player.position.set(v.mesh.position.x, v.mesh.position.y + 1.7, v.mesh.position.z);
     player.velocity.set(0, 0, 0);
+    playerStats.riding = null;
+    const oldDrv = v.mesh.userData && v.mesh.userData.driver;
+    if (oldDrv) oldDrv.visible = true;
+    hideCockpit();
     document.body.classList.remove('driving');
     carCtrl.gas = carCtrl.brake = carCtrl.hand = false;
     showToast('已下车');
     return;
   }
-  let best = null, bd = 6.0;
+  let best = null, bd = 4.4;
   for (const v of vehicles) {
     const d = Math.hypot(v.mesh.position.x - player.position.x, v.mesh.position.z - player.position.z);
     if (d < bd) { bd = d; best = v; }
@@ -5327,14 +5610,18 @@ function toggleRide() {
   if (best) {
     playerStats.riding = best;
     best.speed = 0;
+    const drv = best.mesh.userData && best.mesh.userData.driver;
+    if (drv) drv.visible = false;
+    showCockpit(best);
     document.body.classList.add('driving');
     showToast(best.type === 'car'
-      ? '🚗 已上车：▲油门 ▼刹车(停住再按倒车) A/D 转向 ✋手刹'
+      ? '🚗 已上车：▲油门 ▼刹车(停住再按倒车) A/D 转向 ✋手刹 · 🔧脱困'
       : '✈️ 已上飞机：▲油门，跳跃键爬升');
   } else {
     showToast('附近没有载具');
   }
 }
+
 /* ============================================================
    GTA 风格 HUD：金钱 / 通缉 / 雷达小地图 / 快递任务
    ============================================================ */
@@ -5548,7 +5835,7 @@ function tutorialSteps() {
     { icon: '🎯', title: '装备与射击', text:
       '点屏幕下方武器栏，或按 Q 循环切换武器。\n装备手枪后左键 / ⛏️ 按钮射击；打完子弹去弹药铺补。' },
     { icon: '🚗', title: '开车', text:
-      '走到车旁按 E / 点 🚗 上车，点 🚪 下车。\n▲油门，▼刹车（停住后继续按 = 倒车），A/D 或摇杆左右转向，✋手刹。\n速度表会自动显示 D1~D4 档位。' },
+      '走到车旁按 E / 点 🚗 上车，点 🚪 下车。\n▲油门，▼刹车（停住后继续按 = 倒车），A/D 或摇杆左右转向，✋手刹。\n车卡住时按 G 或点 🔧 把车挪到空地，速度表会自动显示 D1~D4 档位。' },
   ];
 }
 
